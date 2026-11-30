@@ -1,8 +1,6 @@
 # SmartBuy-AI-Google-ADK
-Purchasing Concierge
-# SmartBuy AI — Google ADK Purchasing Concierge
 
- purchasing concierge tutori
+ Purchasing concierge tutorial
 
 - Google ADK coordinates the agents.
 - Gemini API is the hosted model; no local LLM is required.
