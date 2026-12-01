@@ -2,6 +2,9 @@
 
  Purchasing concierge tutorial
 
+![SmartBuy AI app showing saved agent outputs](./output.PNG)
+![SmartBuy AI chat home screen](./Capture.PNG)
+
 - Google ADK coordinates the agents.
 - Gemini API is the hosted model; no local LLM is required.
 - Streamlit provides the chat interface.
