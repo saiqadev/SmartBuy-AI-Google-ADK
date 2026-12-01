@@ -176,7 +176,7 @@ function card(s, x, y, w, h, title, body, accent = C.teal, opts = {}) {
     { size: 10, color: "B9C9D9", align: "ctr" });
   s.addRect(6.26, 3.18, 0.4, 0.025, "9AABBC");
   [
-    ["Research agent", "MCP product tools", C.teal],
+    ["Product research", "Local ADK agent • MCP tools", C.teal],
     ["Budget agent", "PKR ceiling check", C.gold],
     ["Recommendation agent", "Evidence-based trade-offs", C.coral],
   ].forEach(([h, b, a], i) => {
@@ -195,8 +195,8 @@ function card(s, x, y, w, h, title, body, accent = C.teal, opts = {}) {
   s.addText("DEMO CATALOGUE", 9.96, 4.61, 2.25, 0.2, { size: 9, color: C.muted, bold: true, align: "ctr" });
   s.addText("4 fictional products • PKR", 9.96, 4.95, 2.25, 0.2, { size: 9, bold: true, align: "ctr" });
   s.addRect(0.78, 5.58, 8.2, 0.77, "E9EEF4", { round: true });
-  s.addText("SESSION LAYER", 1.03, 5.84, 1.3, 0.2, { size: 9, color: C.muted, bold: true });
-  s.addText("ADK Runner + InMemorySessionService • per-browser session ID",
+  s.addText("SQLITE SESSION", 1.03, 5.84, 1.3, 0.2, { size: 9, color: C.muted, bold: true });
+  s.addText("ADK SqliteSessionService • local chat + human feedback",
     2.45, 5.78, 6.25, 0.32, { size: 10, bold: true });
 }
 
@@ -206,8 +206,8 @@ function card(s, x, y, w, h, title, body, accent = C.teal, opts = {}) {
   const roles = [
     ["01", "Coordinator", "Understands the request, delegates work, and presents the result.",
       "Does not invent facts or claim live store coverage.", C.teal, C.mint],
-    ["02", "Product research", "Uses MCP tools to search products, retrieve details, and compare IDs.",
-      "Uses fictional catalogue data only.", C.blue, C.blueBg],
+    ["02", "Product research", "Local agent uses MCP tools to search and retrieve demo facts.",
+      "Catalogue data is fictional only.", C.blue, C.blueBg],
     ["03", "Budget", "Checks returned demo prices against the shopper’s PKR ceiling.",
       "No invented discounts or financing.", "B98220", C.goldBg],
     ["04", "Recommendation", "Explains trade-offs using supplied product details.",
@@ -234,10 +234,10 @@ function card(s, x, y, w, h, title, body, accent = C.teal, opts = {}) {
 {
   const s = addSlide({ title: "Built for a lightweight, local-first demo", kicker: "05 / Implementation" });
   const layers = [
-    ["USER EXPERIENCE", "Streamlit", "Chat input • message history • clear conversation", C.blue, C.blueBg],
-    ["ORCHESTRATION", "Google ADK + Gemini", "Coordinator and specialist agents • hosted model", C.teal, C.mint],
-    ["TOOL BRIDGE", "MCP + FastMCP", "Tool discovery over stdio • isolated catalogue functions", "B98220", C.goldBg],
-    ["DATA", "Python demo catalogue", "Small in-memory product list • PKR • no live feeds", C.coral, C.coralBg],
+    ["USER EXPERIENCE", "Streamlit", "Chat • saved SQLite history • feedback/review", C.blue, C.blueBg],
+    ["ORCHESTRATION", "Google ADK + Gemini", "Coordinator + specialists • local researcher by default", C.teal, C.mint],
+    ["TOOL BRIDGE", "MCP + FastMCP", "MCP tools over stdio", "B98220", C.goldBg],
+    ["DATA", "Python demo catalogue", "4 fictional products • PKR • SQLite chat + feedback", C.coral, C.coralBg],
   ];
   layers.forEach(([tag, name, desc, a, bg], i) => {
     const y = 1.65 + i * 1.08;
@@ -250,18 +250,18 @@ function card(s, x, y, w, h, title, body, accent = C.teal, opts = {}) {
   s.addRect(8.32, 1.78, 4.02, 3.85, C.navy, { round: true });
   s.addText("A request travels through", 8.68, 2.12, 3.25, 0.4, { size: 16, color: C.white, bold: true });
   [
-    "Streamlit accepts a prompt.",
-    "ADK Runner opens/resumes a session.",
-    "Coordinator delegates to agents.",
-    "Research agent calls MCP tools.",
-    "The response returns to the chat.",
+    "UI and callback enforce policy checks.",
+    "ADK Runner resumes a SQLite session.",
+    "Coordinator delegates research to a local ADK agent.",
+    "Research agent calls MCP tools over stdio.",
+    "Answer returns; feedback saves to SQLite.",
   ].forEach((line, i) => {
     const y = 2.78 + i * 0.48;
     s.addRect(8.7, y, 0.26, 0.26, i < 4 ? C.teal : C.gold, { round: true });
     s.addText(line, 9.13, y - 0.01, 2.85, 0.3, { size: 9, color: "D7E2EE", bold: i === 4 });
   });
   s.addRect(0.85, 6.14, 11.5, 0.52, C.goldBg, { round: true });
-  s.addText("Run locally with uv • requires GOOGLE_API_KEY • Gemini requests use the account’s AI Studio quota",
+  s.addText("Run Streamlit • API key required • MCP starts on demand • SQLite history",
     1.08, 6.3, 11, 0.2, { size: 9, color: "6E5B36", bold: true, align: "ctr" });
 }
 
@@ -273,17 +273,17 @@ function card(s, x, y, w, h, title, body, accent = C.teal, opts = {}) {
     { x: 0.72, tag: "IN SCOPE TODAY", tagFill: "20364A", tagColor: "7AE2D4",
       title: "A transparent research demo", accent: C.teal,
       bullets: [
-        "Fictional product names and prices test the workflow.",
-        "Recommendations only; no order placement or payment.",
-        "API key loaded from local .env configuration.",
-        "Claims constrained to available catalogue facts.",
+        "Four fictional products and PKR demo prices.",
+        "Local research agent and MCP catalogue tools.",
+        "SQLite stores chat history and optional feedback.",
+        "Guardrails block credential and purchase prompts.",
       ] },
-    { x: 6.72, tag: "NOT YET IMPLEMENTED", tagFill: "3D2B26", tagColor: "FFD08A",
+    { x: 6.72, tag: "OUT OF SCOPE TODAY", tagFill: "3D2B26", tagColor: "FFD08A",
       title: "Live commerce capabilities", accent: C.gold,
       bullets: [
         "No retailer API, live listing or inventory connection.",
         "No live prices, product URLs or availability checks.",
-        "No purchase execution, account or payment flow.",
+        "No checkout or payments (intentionally excluded).",
         "Future integrations need permitted sources and freshness checks.",
       ] },
   ];
@@ -320,10 +320,10 @@ function card(s, x, y, w, h, title, body, accent = C.teal, opts = {}) {
     if (i < 3) s.addRect(x + 2.73, 3.19, 0.22, 0.025, "AAB7C5");
   });
   s.addRect(0.78, 4.97, 11.85, 1.12, C.navy, { round: true });
-  s.addText("ADD ONLY WHEN NEEDED", 1.08, 5.29, 2.05, 0.2, { size: 9, color: "7AE2D4", bold: true });
-  s.addText("Parallel research when multiple sources exist • A2A when separately deployed agents are justified",
+  s.addText("NEXT VALIDATION", 1.08, 5.29, 2.05, 0.2, { size: 9, color: "7AE2D4", bold: true });
+  s.addText("Validate local MCP tools • connect one permitted source next",
     3.22, 5.2, 8.95, 0.48, { size: 11, color: C.white, bold: true });
-  s.addText("Prove the core research flow before expanding the architecture.",
+  s.addText("Next: verify one permitted product source and validate its data.",
     0.83, 6.37, 11.7, 0.28, { size: 11, color: C.muted, italic: true });
 }
 

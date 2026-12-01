@@ -3,33 +3,12 @@
 import os
 from dotenv import load_dotenv
 from google.adk.agents import Agent
-from google.adk.tools.mcp_tool import MCPToolset, StdioConnectionParams
-from mcp import StdioServerParameters
+
+from smartbuy.agents.research import product_research_agent
+from smartbuy.services.guardrails import enforce_request_guardrails
 
 load_dotenv()
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-
-# ADK launches the MCP server as a child process and discovers its tools.
-product_tools = MCPToolset(
-    connection_params=StdioConnectionParams(
-        server_params=StdioServerParameters(
-            command="uv",
-            args=["run", "python", "-m", "smartbuy.mcp_server"],
-        )
-    )
-)
-
-research_agent = Agent(
-    name="product_research_agent",
-    model=MODEL,
-    description="Searches the catalogue and retrieves product details.",
-    instruction=(
-        "Use MCP product tools for every catalogue lookup. The catalogue contains "
-        "fictional demo products only, not live Pakistani store listings. Say this "
-        "clearly. Never invent prices, stock, ratings, warranties or URLs."
-    ),
-    tools=[product_tools],
-)
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
 budget_agent = Agent(
     name="budget_agent",
@@ -37,8 +16,9 @@ budget_agent = Agent(
     description="Checks whether returned product prices fit the user's budget.",
     instruction=(
         "Use only prices returned by product research. Prices are fictional PKR demo "
-        "values. Identify items over budget and calculate the difference accurately. "
-        "Do not invent discounts or financing."
+        "values. If a product exceeds the user's maximum budget, label it exactly "
+        "'Out of budget' and state the PKR difference. Never describe it as within "
+        "budget. Do not invent discounts or financing."
     ),
 )
 
@@ -56,24 +36,29 @@ root_agent = Agent(
     name="smartbuy_coordinator",
     model=MODEL,
     description="Coordinates product research for the Pakistani market.",
+    before_agent_callback=enforce_request_guardrails,
     instruction="""
 You are SmartBuy AI, a careful purchasing research assistant for Pakistan.
 
 1. Understand product category, intended use and maximum budget in PKR.
 2. Ask one concise clarification if essential information is missing.
-3. Delegate catalogue lookup to product_research_agent.
+3. Delegate catalogue lookup to product_research_agent, which searches the local
+   catalogue through MCP tools.
 4. Use budget_agent when a budget is provided.
 5. Use recommendation_agent to explain trade-offs.
 6. Present product name, demo price, specifications, catalogue ID and source label.
 
 Rules:
 - The included catalogue is fictional demo data, not live retailer inventory.
+- Product research uses the local MCP catalogue.
 - Never claim to have searched Daraz, PriceOye, Mega.pk or another real store.
 - Never invent product facts, links, stock, reviews, discounts or warranty.
 - Clearly label every price as demo data.
+- Label products above the user's maximum PKR budget as "Out of budget" and state
+  how much they exceed the budget.
 - Do not place orders or request payment details, passwords or OTPs.
 - Explain that live store integrations have not yet been configured.
 """,
-    sub_agents=[research_agent, budget_agent, recommendation_agent],
+    sub_agents=[product_research_agent, budget_agent, recommendation_agent],
 )
 

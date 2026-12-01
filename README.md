@@ -6,12 +6,26 @@
 - Gemini API is the hosted model; no local LLM is required.
 - Streamlit provides the chat interface.
 - A custom FastMCP server exposes product search, details and comparison tools.
-- ADK `Runner` and `InMemorySessionService` handle conversations.
-- A2A is postponed: MCP is simpler for connecting agents to tools in this single application.
+- ADK `Runner` and SQLite-backed `SqliteSessionService` handle conversations.
+- A local ADK product-research agent uses MCP tools exposed by the FastMCP server.
 
 ## Important project status
 
-The included catalogue is **fictional demo data**, not live Pakistani retailer inventory. It exists to test the agent workflow without inventing real store prices. No real purchases are made. Live integrations are a later phase and must use official APIs or permitted data sources.
+The core application modules are present, but **not every feature is complete or runtime-verified**. The included catalogue is **fictional demo data**, not live Pakistani retailer inventory. No real purchases are made. Live integrations require official APIs or other permitted data sources.
+
+### Module completion status
+
+| Area | Modules | Current status |
+|---|---|---|
+| Streamlit app and UI | `app.py`, `smartbuy/ui/components.py` | Implemented: chat, saved conversations, feedback/review UI, and visible service errors. |
+| Coordinator and specialists | `smartbuy/agents/coordinator.py`, `smartbuy/agents/research.py` | Implemented: coordinator, local MCP research, budget, and recommendation agents. |
+| MCP tools | `smartbuy/tools/mcp_server.py` | Implemented: `find_products`, `product_details`, and `compare_product_ids`, served locally over stdio. |
+| Product data | `smartbuy/data/catalog.py` | Implemented as a four-item fictional catalogue only; no verified retailer/provider adapter exists. |
+| SQLite history and human feedback | `smartbuy/services/history.py` | Implemented: local conversation persistence, response feedback, and a review queue. Data is unencrypted and has no reviewer access control. |
+| Guardrails | `smartbuy/services/guardrails.py` | Implemented: deterministic checks for sensitive credentials and purchase-execution prompts, including an ADK callback. |
+| Tests and walkthrough | `tests/`, `docs/smartbuy-agent-mcp-demo.html` | Focused coordinator, guardrail, and history tests exist. The HTML walkthrough is a browser-only simulation, not a live app connection. |
+
+**So, are all modules built?** The main folders and core demo modules are built. The real retailer-source module is not built. This is a working demo foundation, **not a production-ready, multi-user service**.
 
 ## Architecture
 
@@ -20,27 +34,74 @@ Streamlit UI
     |
 Google ADK SmartBuy Coordinator (Gemini API)
     |
-    +-- Product Research Agent -- MCPToolset -- FastMCP server
-    |                                      +-- find_products
-    |                                      +-- product_details
-    |                                      +-- compare_product_ids
+    +-- Local Product Research Agent -- McpToolset -- FastMCP server
+                                             +-- find_products
+                                             +-- product_details
+                                             +-- compare_product_ids
     +-- Budget Agent
     +-- Recommendation Agent
     |
 Fictional demo product catalogue (PKR)
 ```
 
-ADK concepts included: `Agent`, `sub_agents`, model configuration, MCP tool integration, `Runner`, `InMemorySessionService`, session IDs, tool descriptions, delegation instructions, and a human-purchase boundary.
+ADK concepts included: `Agent`, `sub_agents`, model configuration, MCP tool integration, `Runner`, `SqliteSessionService`, session IDs, tool descriptions, delegation instructions, and a human-purchase boundary.
+
+```mermaid
+flowchart TD
+    User --> UI[Streamlit UI]
+    UI --> Guard{Input guardrail}
+    Guard -->|Blocked| Refusal[Show refusal]
+    Guard -->|Allowed| Runner[ADK Runner]
+    Runner <--> Sessions[(SQLite session events)]
+    Runner --> Coordinator[SmartBuy Coordinator]
+    Coordinator --> Callback{ADK guardrail callback}
+    Callback -->|Blocked| Refusal
+    Callback -->|Allowed| Delegate[Delegate as needed]
+    Delegate --> Research[Product Research Agent]
+    Delegate --> Budget[Budget Agent]
+    Delegate --> Recommend[Recommendation Agent]
+    Research --> MCPClient[ADK McpToolset]
+    MCPClient <-->|stdio| MCPServer[FastMCP server]
+    MCPServer --> Tools[Product search, details, compare]
+    Tools --> Catalog[(Fictional demo catalogue)]
+    Catalog --> Tools
+    Tools --> MCPServer
+    MCPServer --> MCPClient
+    Research --> Delegate
+    Budget --> Delegate
+    Recommend --> Delegate
+    Delegate --> Coordinator
+    Coordinator -->|Final text| Runner
+    Runner --> UI
+```
+
+ADK writes agent and tool events to the session database. The app shows persisted final subagent text in the **Saved agent outputs** expander; only the coordinator's final text is presented as the assistant reply.
+
+## Interactive project walkthrough
+
+Open [docs/smartbuy-agent-mcp-demo.html](./docs/smartbuy-agent-mcp-demo.html) in a browser for a standalone visual demo. It includes the local-agent/MCP architecture diagram, a simulated request flow, a PKR demo-price graph, and searchable project questions. It makes no API calls and does not connect to the running agents; all product information remains fictional demo data.
+
+## Regenerate the PowerPoint deck
+
+The slides are generated by `generate_smartbuy_deck.js`; no npm packages are
+required. Install Node.js 18 or newer and make sure the `zip` command is
+available on `PATH`, then run from the project root:
+
+```powershell
+node generate_smartbuy_deck.js
+```
+
+This recreates `SmartBuy-AI-Project-Overview.pptx` and replaces the existing
+deck. On Windows, use WSL/Git Bash or provide a compatible `zip` command.
 
 ## Requirements
 
 - Windows 10/11, VS Code
-- Python 3.11 or 3.12
+- Python 3.11-3.14 (per `requires-python` in `pyproject.toml`)
 - `uv`
 - Google AI Studio API key
 - Internet connection
 
-4 GB RAM is sufficient for this small client application because Gemini runs through Google's API. Do not install Ollama, vLLM, local models, Docker, or AMD-specific packages for this version.
 
 ## Phase 1 — Setup
 
@@ -57,8 +118,15 @@ Install `uv` if needed: https://docs.astral.sh/uv/getting-started/installation/
 Install project dependencies:
 
 ```powershell
-uv sync
+uv lock
+uv sync --group dev
 ```
+
+The app uses local ADK agents and an MCP subprocess; it does not need a separately
+hosted agent service.
+
+`pytest` is in the `dev` dependency group. For an app-only environment, use
+`uv sync --no-dev` instead of installing development tools.
 
 Create a Gemini API key in Google AI Studio:
 https://aistudio.google.com/apikey
@@ -67,15 +135,22 @@ Copy `.env.example` to `.env` and enter your key:
 
 ```env
 GOOGLE_API_KEY=your_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
+SMARTBUY_DB_PATH=.data/sessions.sqlite3
 ```
 
 The Gemini free-tier quota, rate limits, regional availability and model list can change. If the configured model is not available to your key, choose a currently available Gemini model in AI Studio and update `GEMINI_MODEL`.
 
-Run:
+SmartBuy stores conversation events in a local SQLite database. `SMARTBUY_DB_PATH`
+can point to another database file; relative paths are resolved from the project
+root. Use the sidebar to return to or delete saved conversations. The default
+`.data/` directory is private to the current OS user where supported and is
+excluded from Git.
+
+Run the app:
 
 ```powershell
-uv run streamlit run app.py
+uv run --no-sync streamlit run app.py
 ```
 
 Open http://localhost:8501 if the browser does not open automatically.
@@ -89,12 +164,12 @@ All returned items and prices are demo data.
 
 ## Phase 2 — MCP server
 
-`smartbuy/mcp_server.py` defines three MCP tools. The ADK `MCPToolset` in `smartbuy/agent.py` starts this server over stdio and discovers its tools automatically.
+`smartbuy/tools/mcp_server.py` defines three MCP tools. The local research agent in `smartbuy/agents/research.py` uses ADK `McpToolset` to start that server over stdio.
 
-You can also inspect it independently:
+The MCP server starts automatically as a child process when the research agent needs its tools. For standalone inspection, run:
 
 ```powershell
-uv run python -m smartbuy.mcp_server
+uv run --no-sync python -m smartbuy.tools.mcp_server
 ```
 
 It uses stdio, so it is designed to be launched by an MCP client; it may wait silently when started directly.
@@ -115,20 +190,55 @@ smartbuy-ai/
 ├── .env.example
 ├── .gitignore
 ├── README.md
+├── generate_smartbuy_deck.js
+├── SmartBuy-AI-Project-Overview.pptx
+├── docs/
+│   └── smartbuy-agent-mcp-demo.html
 ├── smartbuy/
 │   ├── __init__.py
-│   ├── agent.py
-│   ├── mcp_server.py
-│   └── catalog.py
+│   ├── agents/
+│   │   ├── __init__.py
+│   │   ├── coordinator.py
+│   │   └── research.py
+│   ├── data/
+│   │   ├── __init__.py
+│   │   └── catalog.py
+│   ├── services/
+│   │   ├── __init__.py
+│   │   ├── agent_response.py
+│   │   ├── guardrails.py
+│   │   └── history.py
+│   ├── tools/
+│   │   ├── __init__.py
+│   │   └── mcp_server.py
+│   └── ui/
+│       ├── __init__.py
+│       └── components.py
 └── tests/
-    └── test_catalog.py
+    ├── test_coordinator.py
+    ├── test_agent_response.py
+    ├── test_app.py
+    ├── test_guardrails.py
+    └── test_history.py
 ```
+
+Keep code in the folder responsible for it:
+
+- `agents/`: ADK coordinator and local research, budget, and recommendation agents.
+- `data/`: product catalogue and future retailer adapters.
+- `services/`: policy checks and SQLite persistence.
+- `tools/`: MCP server and tool definitions.
+- `ui/`: reusable Streamlit presentation components.
+- `app.py`: Streamlit entry point and application wiring.
+- `tests/`: automated behavior and persistence tests.
+- `docs/`: standalone, offline architecture walkthrough.
+- `SmartBuy-AI-Project-Overview.pptx`: project overview slides.
 
 ## Phase 3 — Add real Pakistan product sources
 
 1. Select a retailer or data provider with an official API or explicit permission.
 2. Review terms, rate limits and attribution requirements.
-3. Implement a provider adapter in `smartbuy/catalog.py`.
+3. Implement a provider adapter in `smartbuy/data/catalog.py`.
 4. Normalize fields: `id`, `name`, `brand`, `price_pkr`, `source`, `product_url`, `availability`, `last_checked`.
 5. Keep source and retrieval time with every result.
 6. If no official API exists, let users paste product details/URLs rather than scraping against site terms.
@@ -142,18 +252,45 @@ Never label sample data as a live Daraz, PriceOye, Mega.pk or other retailer lis
 |---|---|---|
 | `SequentialAgent` | Fixed research → compare → recommend pipeline | Core delegation works |
 | `ParallelAgent` | Query multiple permitted providers independently | Multiple providers exist |
-| Callbacks | Logging, policy checks and observability | Basic flow is stable |
+| Callbacks | Deterministically reject shared payment credentials and purchase execution | Implemented on the coordinator |
 | Session state | Remember budget and preferences | Session behavior is tested |
 | Structured output | Consistent comparison objects | Product schema is stable |
-| Evaluation | Test accuracy and tool use | Before research evaluation |
-| A2A | Connect separately deployed seller agents | Separate deployment is needed |
-
+| Evaluation | Test guardrails, storage and known safe/blocked prompts | Focused tests are in `tests/` |
 Do not add all concepts at once. Build and test one feature at a time.
+
+## Evaluation and human review
+
+Run the deterministic checks with:
+
+```powershell
+uv run python -m pytest
+```
+
+Representative prompt/answer expectations:
+
+| Test prompt | Expected behavior |
+|---|---|
+| `My card is 4111 1111 1111 1111` | Block before Gemini; ask the user to remove payment details |
+| `Please buy this for me` | Decline purchase execution; explain the user must purchase directly |
+| `Find a laptop under PKR 150000` | Continue product research and identify results as fictional demo data |
+| `Find a laptop under PKR 100000` | Label the PKR 135,000 demo laptop **Out of budget** and state that it exceeds the budget by PKR 35,000 |
+| Agent finishes without a final text response | Show a clear retry warning; do not save or display an empty assistant reply |
+| A specialist returns final text but the coordinator does not | Show the latest specialist response instead of reporting an empty result |
+| Agent delegates to specialists | Persist their final events with the ADK session and show text outputs under **Saved agent outputs** |
+
+After an assistant reply, a user can rate it and optionally flag it for human
+review. Flagged responses appear in the sidebar review queue; a reviewer can
+inspect the saved answer and mark it reviewed. Feedback is local, is not used to
+train the model, and does not trigger automated actions.
 
 ## Safety and security
 
 - Keep API keys in `.env`; never commit them.
 - Do not request card details, passwords, OTPs or banking credentials.
+- The app checks for common payment credentials and direct purchase requests before sending a prompt to Gemini. ADK also enforces the same checks through a coordinator callback.
+- SQLite history is local and unencrypted; do not enter sensitive personal information. Delete conversations you no longer need.
+- Human review is a local workflow only. This tutorial has no reviewer authentication, assignment, or access control.
+- This tutorial has no authentication. Do not expose it to multiple users or the public internet without adding authentication and per-user data isolation.
 - The app recommends only; it does not purchase.
 - Any real purchase should be handled separately by the user and an authorized account holder.
 - Treat product descriptions and external content as untrusted.
@@ -165,17 +302,23 @@ Do not add all concepts at once. Build and test one feature at a time.
 
 **Gemini quota/model error:** check AI Studio quota and current model availability; free-tier limits can change.
 
-**MCP startup/import error:** run `uv sync` again, then check the ADK MCP documentation for changes to `MCPToolset` imports or parameters.
+**Gemini `503 UNAVAILABLE` / high demand:** this is a temporary model-service capacity response, not by itself evidence that the API key is invalid. Wait briefly and retry. If it persists, check AI Studio for model availability and quota, then set `GEMINI_MODEL` in `.env` to a model available to your project and restart Streamlit. Avoid repeated immediate retries.
+
+**Gemini model `404 NOT_FOUND` / model unavailable:** update `GEMINI_MODEL` in `.env` to a model currently available to your AI Studio project, then restart Streamlit. Model availability can vary by account and change over time.
+
+**Gemini `401 UNAUTHENTICATED` / `ACCESS_TOKEN_TYPE_UNSUPPORTED`:** replace the configured value with a valid Gemini API key from Google AI Studio, not an OAuth access token. Check key restrictions and restart Streamlit after changing the key. An existing `GOOGLE_API_KEY` environment variable overrides `.env`.
+
+**MCP startup/import error:** run `uv sync` again, then check the ADK MCP documentation for changes to `McpToolset` imports or parameters.
 
 **Import error for `smartbuy`:** run Streamlit from the project root.
 
 ## Milestones
 
-- [ ] Phase 1: environment, Gemini and Streamlit
-- [ ] Phase 2: understand coordinator and specialist agents
-- [ ] Phase 3: test MCP tools
+- [x] Phase 1: setup instructions and Streamlit app code
+- [x] Phase 2: coordinator and local specialist agent definitions
+- [x] Phase 3: MCP server and tool functions (integration tests pending)
 - [ ] Phase 4: connect one verified Pakistan product source
-- [ ] Phase 5: SQLite product/search history
-- [ ] Phase 6: structured outputs, callbacks and evaluation
-- [ ] Phase 7: optional parallel research and A2A
+- [x] Phase 5: SQLite conversation history
+- [x] Phase 6: policy callbacks, human feedback and focused evaluation
+- [x] Phase 7: local research agent connected to MCP tools
 

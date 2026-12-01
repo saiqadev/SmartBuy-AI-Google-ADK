@@ -1,7 +1,11 @@
 """Custom SmartBuy MCP server, launched by ADK over stdio."""
 
 from fastmcp import FastMCP
-from smartbuy.catalog import search_products, get_product_details, compare_products
+from smartbuy.data.catalog import (
+    compare_products,
+    get_product_details,
+    search_products,
+)
 
 mcp = FastMCP("SmartBuy Product Tools")
 
