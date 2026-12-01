@@ -3,16 +3,19 @@
 import os
 from dotenv import load_dotenv
 from google.adk.agents import Agent
-from google.adk.tools.mcp_tool import MCPToolset, StdioServerParameters
+from google.adk.tools.mcp_tool import MCPToolset, StdioConnectionParams
+from mcp import StdioServerParameters
 
 load_dotenv()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 # ADK launches the MCP server as a child process and discovers its tools.
 product_tools = MCPToolset(
-    connection_params=StdioServerParameters(
-        command="uv",
-        args=["run", "python", "-m", "smartbuy.mcp_server"],
+    connection_params=StdioConnectionParams(
+        server_params=StdioServerParameters(
+            command="uv",
+            args=["run", "python", "-m", "smartbuy.mcp_server"],
+        )
     )
 )
 
@@ -73,3 +76,4 @@ Rules:
 """,
     sub_agents=[research_agent, budget_agent, recommendation_agent],
 )
+
