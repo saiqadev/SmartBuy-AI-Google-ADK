@@ -320,8 +320,8 @@ if prompt:
                     )
                 except AgentNoOutputError:
                     st.warning(
-                        "The agent returned no text response. Please try again. "
-                        "If this continues, check Gemini model availability."
+                        "The agent returned no text response. Check the configured "
+                        "Gemini model and application logs, then try again."
                     )
                 except Exception as exc:
                     report_service_error("Completing your request", exc)

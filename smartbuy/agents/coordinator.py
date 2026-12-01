@@ -8,7 +8,7 @@ from smartbuy.agents.research import product_research_agent
 from smartbuy.services.guardrails import enforce_request_guardrails
 
 load_dotenv()
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 budget_agent = Agent(
     name="budget_agent",

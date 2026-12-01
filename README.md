@@ -135,7 +135,7 @@ Copy `.env.example` to `.env` and enter your key:
 
 ```env
 GOOGLE_API_KEY=your_key_here
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-2.5-flash
 SMARTBUY_DB_PATH=.data/sessions.sqlite3
 ```
 

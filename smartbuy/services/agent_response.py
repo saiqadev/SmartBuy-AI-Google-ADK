@@ -9,12 +9,23 @@ class AgentNoOutputError(RuntimeError):
     """Raised when the agent completes without a final text response."""
 
 
+class AgentResponseError(RuntimeError):
+    """Raised when ADK reports a model error in the event stream."""
+
+
 async def get_final_response_text(
     events: AsyncIterable[Event], coordinator_name: str
 ) -> str:
     """Prefer coordinator text, falling back to the latest final specialist text."""
     latest_specialist_response: str | None = None
     async for event in events:
+        if event.error_code or event.error_message:
+            details = ": ".join(
+                detail
+                for detail in (event.error_code, event.error_message)
+                if detail
+            )
+            raise AgentResponseError(f"ADK reported a model error: {details}")
         if (
             event.author == "user"
             or not event.is_final_response()

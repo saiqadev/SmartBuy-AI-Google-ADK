@@ -6,6 +6,7 @@ from google.genai import types
 
 from smartbuy.services.agent_response import (
     AgentNoOutputError,
+    AgentResponseError,
     get_final_response_text,
 )
 
@@ -71,6 +72,23 @@ def test_uses_final_specialist_output_when_coordinator_has_no_text() -> None:
     )
 
     assert response == "StudyBook fits your budget."
+
+
+def test_surfaces_adk_model_error_instead_of_reporting_missing_text() -> None:
+    event = Event(
+        author="smartbuy_coordinator",
+        invocation_id="test",
+        error_code="NOT_FOUND",
+        error_message="Configured model is unavailable.",
+    )
+
+    with pytest.raises(
+        AgentResponseError,
+        match="NOT_FOUND: Configured model is unavailable",
+    ):
+        asyncio.run(
+            get_final_response_text(event_stream(event), "smartbuy_coordinator")
+        )
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from mcp import StdioServerParameters
 
 load_dotenv()
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 # ADK launches the MCP server over stdio when product research is needed.
 product_tools = McpToolset(
